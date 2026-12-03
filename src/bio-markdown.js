@@ -1,9 +1,15 @@
 (function (root) {
 // Shared safe profile bio renderer. Raw HTML is always text.
 function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+// ── bio markdown (same set as Ember chat): **bold** *italic* __underline__ ~~strike~~ `code` ||spoiler|| links / [masked](links),
+// - lists, # headers (kept small), -# subtext, > quotes. Everything is HTML-escaped FIRST; only http(s) links are made; no raw HTML ever.
 function mdInline(s, ph) {
+  // s is already escaped. Code spans, masked links and bare URLs become placeholders so no formatting touches them.
   const hold = html => { ph.push(html); return `\u0000${ph.length - 1}\u0000`; };
   s = s.replace(/`([^`\n]+)`/g, (m, c) => hold(`<code class="md-code">${c}</code>`));
+  // custom emojis: the <:name:eid> token messages use (escaped by now); the name is [A-Za-z0-9_] only, so it is safe as text
+  s = s.replace(/&lt;(a?):([A-Za-z0-9_]{1,32}):(e[0-9a-f]{10})&gt;/g, (m, a, name, eid) =>
+    hold(`<img class="md-emoji" src="https://nookara.cc/uploads/emojis/${eid}.${a ? 'gif' : 'png'}" alt=":${name}:" title=":${name}:" draggable="false" onerror="this.replaceWith(this.alt)">`));
   s = s.replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^\s<>()]+)\)/g, (m, label, url) =>
     hold(`<a href="${url}" target="_blank" rel="noopener noreferrer nofollow ugc" title="${url}">${mdFormat(label)}</a>`));
   s = s.replace(/https?:\/\/(?:(?!&lt;|&gt;|&quot;)[^\s<>"'\u0000])+/gi, m => {

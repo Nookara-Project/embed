@@ -4,9 +4,15 @@
   // BEGIN GENERATED BIO RENDERER
 // Shared safe profile bio renderer. Raw HTML is always text.
 function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+// ── bio markdown (same set as Ember chat): **bold** *italic* __underline__ ~~strike~~ `code` ||spoiler|| links / [masked](links),
+// - lists, # headers (kept small), -# subtext, > quotes. Everything is HTML-escaped FIRST; only http(s) links are made; no raw HTML ever.
 function mdInline(s, ph) {
+  // s is already escaped. Code spans, masked links and bare URLs become placeholders so no formatting touches them.
   const hold = html => { ph.push(html); return `\u0000${ph.length - 1}\u0000`; };
   s = s.replace(/`([^`\n]+)`/g, (m, c) => hold(`<code class="md-code">${c}</code>`));
+  // custom emojis: the <:name:eid> token messages use (escaped by now); the name is [A-Za-z0-9_] only, so it is safe as text
+  s = s.replace(/&lt;(a?):([A-Za-z0-9_]{1,32}):(e[0-9a-f]{10})&gt;/g, (m, a, name, eid) =>
+    hold(`<img class="md-emoji" src="https://nookara.cc/uploads/emojis/${eid}.${a ? 'gif' : 'png'}" alt=":${name}:" title=":${name}:" draggable="false" onerror="this.replaceWith(this.alt)">`));
   s = s.replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^\s<>()]+)\)/g, (m, label, url) =>
     hold(`<a href="${url}" target="_blank" rel="noopener noreferrer nofollow ugc" title="${url}">${mdFormat(label)}</a>`));
   s = s.replace(/https?:\/\/(?:(?!&lt;|&gt;|&quot;)[^\s<>"'\u0000])+/gi, m => {
@@ -198,6 +204,7 @@ function mdBio(text) {
   function redraw() { for (const element of mounted) if (element.isConnected) element.render(); }
   function changed(user) { redraw(); window.dispatchEvent(new CustomEvent('velora-kit:session', { detail: { viewer: user } })); }
   let connecting;
+  // <script src="/embed.js" data-app="app_..."> signs people in through a registered app (My Account > Apps)
   const APP_ID = document.currentScript?.dataset?.app || '';
   function connectApp() {
     const popup = window.open('about:blank', 'velora-kit-approval', `popup,width=900,height=${Math.max(320, Math.min(800, (window.screen?.availHeight || 900) - 80))},scrollbars=yes,resizable=yes`);
@@ -221,7 +228,7 @@ function mdBio(text) {
         code = d.code;
         popup.location.href = new URL('/login?code=' + encodeURIComponent(code), SERVICE).href;
         timer = setInterval(() => { if (popup.closed) done(reject, new Error('The account approval window was closed.')); }, 800);
-      }).catch(error => { try { popup.close(); } catch {  } done(reject, error); });
+      }).catch(error => { try { popup.close(); } catch { /* gone */ } done(reject, error); });
     });
   }
   function connect() {
@@ -266,6 +273,7 @@ function mdBio(text) {
     .signal{display:inline-block;width:9px;height:9px;border-radius:50%;background:#6b6b76;flex:none}.signal.online{background:var(--vk-online,#4ade80)}.signal.idle{background:var(--vk-idle,#facc15)}.signal.dnd{background:var(--vk-dnd,#f87171)}.portrait-ring>.signal{position:absolute;right:2px;bottom:2px;width:14px;height:14px;border:3px solid var(--base)}
 .biography { font-size: 14.5px; line-height: 1.6; word-break: break-word; margin-bottom: 16px; }
 .biography a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.biography .md-emoji { width: 22px; height: 22px; object-fit: contain; vertical-align: -5px; margin: 0 1px; }
 .biography .md-code { padding: 0 4px; background: #0a0a0c; border: 1px solid var(--line); font-family: Consolas, 'Cascadia Code', monospace; font-size: 13px; }
 .biography .md-pre { margin: 6px 0; padding: 8px 10px; background: #0a0a0c; border: 1px solid var(--line); overflow-x: auto; font-family: Consolas, 'Cascadia Code', monospace; font-size: 13px; line-height: 1.45; white-space: pre; }
 .biography .md-spoiler { background: #2c2c33; color: transparent; cursor: pointer; transition: color .2s, background .2s; }
@@ -315,6 +323,16 @@ function mdBio(text) {
       if (entry?.name && !items.some(x => x.name.toLowerCase() === String(entry.name).toLowerCase())) items.push(entry);
     }
     return items.slice(0, 3);
+  }
+  // every game with a playtime: the launcher's, and the ones Ember saw them play elsewhere. The same game in both is one row
+  function playHistory(library) {
+    const games = (library?.games || []).map(game => ({ ...game }));
+    for (const other of library?.other_games || []) {
+      const same = games.find(game => String(game.name).toLowerCase() === String(other.name).toLowerCase());
+      if (same) { same.seconds = (Number(same.seconds) || 0) + (Number(other.seconds) || 0); same.icon = same.icon || other.icon; }
+      else games.push({ ...other });
+    }
+    return games.sort((a, b) => (Number(b.seconds) || 0) - (Number(a.seconds) || 0));
   }
   function currentSession(entry) {
     const box = node('div', 'session');
@@ -421,7 +439,7 @@ function mdBio(text) {
       if (entries.length) for (const entry of entries) panel.append(currentSession(entry));
       else panel.append(node('p', 'muted', 'No shared activity at the moment.'));
     } else if (kind === 'library') {
-      const games = person.private ? [] : (library?.games || []).slice(0, clamp(element.getAttribute('limit'), 4, 1, 12)), list = node('div', 'library');
+      const games = person.private ? [] : playHistory(library).slice(0, clamp(element.getAttribute('limit'), 4, 1, 12)), list = node('div', 'library');
       for (const game of games) {
         const row = link('', destination(game.play, true) || memberUrl(person.username), 'game');
         row.append(destination(game.icon) ? picture(game.icon, '', '') : node('span', 'game-symbol', '◇'));
@@ -506,7 +524,7 @@ function mdBio(text) {
       if (rect.bottom >= 0 && rect.top <= innerHeight && rect.width) element.render();
     }
   }, 30000);
-  window.VeloraKit = Object.freeze({ version: '2.0.2', viewer, connect, disconnect,
+  window.VeloraKit = Object.freeze({ version: '2.0.3', viewer, connect, disconnect,
     refresh() { resources.clear(); redraw(); }, mount(root = document) { customElements.upgrade(root); },
   });
   window[RUNTIME] = window.VeloraKit;
