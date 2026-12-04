@@ -270,7 +270,7 @@ function mdBio(text) {
     *,*::before,*::after{box-sizing:border-box}[hidden]{display:none!important}a{color:inherit;text-decoration:none}button{font:inherit;cursor:pointer}button:disabled{cursor:default;opacity:.65}p{margin:0}a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
     .panel{background:var(--base);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;max-width:100%}.cover{height:96px;background:linear-gradient(135deg,var(--accent),#3b3552)}.cover img{display:block;width:100%;height:100%;object-fit:cover}
     .profile-head{padding:0 16px;margin-top:-30px;position:relative;display:flex;align-items:flex-end;gap:12px}.portrait{position:relative;display:inline-grid;place-items:center;width:var(--portrait-size,40px);height:var(--portrait-size,40px);flex-shrink:0;overflow:hidden;border-radius:50%;background:var(--surface)}.portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.initial{display:none}.portrait-ring{position:relative;display:inline-flex;flex:none}.profile-head .portrait{border:4px solid var(--base)}
-    .signal{display:inline-block;width:9px;height:9px;border-radius:50%;background:#6b6b76;flex:none}.signal.online{background:var(--vk-online,#4ade80)}.signal.idle{background:var(--vk-idle,#facc15)}.signal.dnd{background:var(--vk-dnd,#f87171)}.portrait-ring>.signal{position:absolute;right:2px;bottom:2px;width:14px;height:14px;border:3px solid var(--base)}
+    .signal{display:inline-block;width:9px;height:9px;border-radius:50%;background:#6b6b76;flex:none}.signal.online{background:var(--vk-online,#4ade80)}.signal.idle{background:var(--vk-idle,#facc15)}.signal.dnd{background:var(--vk-dnd,#f87171)}.signal.blue{background:var(--vk-blue,#4a8ff0)}.portrait-ring>.signal{position:absolute;right:2px;bottom:2px;width:14px;height:14px;border:3px solid var(--base)}
 .biography { font-size: 14.5px; line-height: 1.6; word-break: break-word; margin-bottom: 16px; }
 .biography a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 .biography .md-emoji { width: 22px; height: 22px; object-fit: contain; vertical-align: -5px; margin: 0 1px; }
@@ -298,7 +298,7 @@ function mdBio(text) {
   `;
   const SAMPLE_PERSON = { username: 'pixelgarden', rank: 'pro', pronouns: 'she / her', status: 'online', bio: 'Small games, late-night sketches, and things made for friends.', badges: [{ name: 'Early explorer' }, { name: 'Creator' }], activities: [{ type: 'playing', name: 'Moonlit Crossing', state: 'Taking the scenic route' }] };
   const SAMPLE_LIBRARY = { games: [{ name: 'Moonlit Crossing', seconds: 9360, ach: { unlocked: 8, total: 12 } }, { name: 'Paper Planets', seconds: 4200, ach: { unlocked: 3, total: 9 } }] };
-  const descriptions = { online: 'Online', idle: 'Idle', dnd: 'Do not disturb', offline: 'Offline' };
+  const descriptions = { online: 'Online', idle: 'Idle', dnd: 'Do not disturb', blue: 'blue', offline: 'Offline' };
   function availability(person) {
     const row = node('span', 'availability');
     const status = !person.private && descriptions[person.status] ? person.status : 'offline';
