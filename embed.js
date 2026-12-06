@@ -325,14 +325,18 @@ function mdBio(text) {
     return items.slice(0, 3);
   }
   // every game with a playtime: the launcher's, and the ones Ember saw them play elsewhere. The same game in both is one row
-  function playHistory(library) {
+  // order: 'recent' (default, last played first; games with no date after, by playtime) or 'playtime'
+  function playHistory(library, order) {
     const games = (library?.games || []).map(game => ({ ...game }));
     for (const other of library?.other_games || []) {
       const same = games.find(game => String(game.name).toLowerCase() === String(other.name).toLowerCase());
-      if (same) { same.seconds = (Number(same.seconds) || 0) + (Number(other.seconds) || 0); same.icon = same.icon || other.icon; }
-      else games.push({ ...other });
+      if (same) {
+        same.seconds = (Number(same.seconds) || 0) + (Number(other.seconds) || 0); same.icon = same.icon || other.icon;
+        same.last_played = Math.max(Number(same.last_played) || 0, Number(other.last_played) || 0) || null;
+      } else games.push({ ...other });
     }
-    return games.sort((a, b) => (Number(b.seconds) || 0) - (Number(a.seconds) || 0));
+    const time = game => Number(game.seconds) || 0, when = game => Number(game.last_played) || 0;
+    return games.sort(order === 'playtime' ? (a, b) => time(b) - time(a) : (a, b) => when(b) - when(a) || time(b) - time(a));
   }
   function currentSession(entry) {
     const box = node('div', 'session');
@@ -439,7 +443,7 @@ function mdBio(text) {
       if (entries.length) for (const entry of entries) panel.append(currentSession(entry));
       else panel.append(node('p', 'muted', 'No shared activity at the moment.'));
     } else if (kind === 'library') {
-      const games = person.private ? [] : playHistory(library).slice(0, clamp(element.getAttribute('limit'), 4, 1, 12)), list = node('div', 'library');
+      const games = person.private ? [] : playHistory(library, element.getAttribute('sort')).slice(0, clamp(element.getAttribute('limit'), 4, 1, 12)), list = node('div', 'library');
       for (const game of games) {
         const row = link('', destination(game.play, true) || memberUrl(person.username), 'game');
         row.append(destination(game.icon) ? picture(game.icon, '', '') : node('span', 'game-symbol', '◇'));
@@ -524,7 +528,7 @@ function mdBio(text) {
       if (rect.bottom >= 0 && rect.top <= innerHeight && rect.width) element.render();
     }
   }, 30000);
-  window.VeloraKit = Object.freeze({ version: '2.0.3', viewer, connect, disconnect,
+  window.VeloraKit = Object.freeze({ version: '2.0.4', viewer, connect, disconnect,
     refresh() { resources.clear(); redraw(); }, mount(root = document) { customElements.upgrade(root); },
   });
   window[RUNTIME] = window.VeloraKit;
